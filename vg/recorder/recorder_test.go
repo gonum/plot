@@ -5,8 +5,11 @@
 package recorder
 
 import (
+	"bytes"
+	"encoding/base64"
 	"image"
 	"image/color"
+	"image/png"
 	"strings"
 	"testing"
 
@@ -32,6 +35,12 @@ func TestRecorder(t *testing.T) {
 	rec.SetLineDash([]font.Length{2, 5}, 6)
 	rec.SetColor(color.RGBA{R: 0x65, G: 0x23, B: 0xf2})
 	rec.Fill(vg.Path{{Type: vg.MoveComp, Pos: vg.Point{X: 3, Y: 4}}, {Type: vg.LineComp, Pos: vg.Point{X: 2, Y: 3}}, {Type: vg.CloseComp}})
+	img := image.NewGray(image.Rect(0, 0, 20, 20))
+	img.SetGray(3, 5, color.Gray{Y: 123})
+	var encoded bytes.Buffer
+	if err := png.Encode(&encoded, img); err != nil {
+		t.Fatal(err)
+	}
 	rec.DrawImage(
 		vg.Rectangle{
 			Min: vg.Point{X: 0, Y: 0},
@@ -39,6 +48,21 @@ func TestRecorder(t *testing.T) {
 		},
 		img,
 	)
+	want := []string{
+		`FillString("LiberationSerif-Regular", 12, 0, 10, "Text")`,
+		`Comment("End of preamble")`,
+		`Scale(1, 2)`,
+		`Rotate(0.72)`,
+		`/vg/recorder/recorder_test.go:29 Stroke(vg.Path{vg.PathComp{Type:0, Pos:vg.Point{X:3, Y:4}, Control:[]vg.Point(nil), Radius:0, Start:0, Angle:0}})`,
+		`/vg/recorder/recorder_test.go:30 Push()`,
+		`/vg/recorder/recorder_test.go:31 Pop()`,
+		`/vg/recorder/recorder_test.go:32 Translate(3, 4)`,
+		`SetLineWidth(100)`,
+		`SetLineDash([]font.Length{2, 5}, 6)`,
+		`SetColor(color.RGBA{R:0x65, G:0x23, B:0xf2, A:0x0})`,
+		`Fill(vg.Path{vg.PathComp{Type:0, Pos:vg.Point{X:3, Y:4}, Control:[]vg.Point(nil), Radius:0, Start:0, Angle:0}, vg.PathComp{Type:1, Pos:vg.Point{X:2, Y:3}, Control:[]vg.Point(nil), Radius:0, Start:0, Angle:0}, vg.PathComp{Type:4, Pos:vg.Point{X:0, Y:0}, Control:[]vg.Point(nil), Radius:0, Start:0, Angle:0}})`,
+		`DrawImage(vg.Rectangle{Min:vg.Point{X:0, Y:0}, Max:vg.Point{X:10, Y:10}}, {image.Rectangle{Min:image.Point{X:0, Y:0}, Max:image.Point{X:20, Y:20}}, IMAGE:` + base64.StdEncoding.EncodeToString(encoded.Bytes()) + `})`,
+	}
 	if len(rec.Actions) != len(want) {
 		t.Fatalf("unexpected number of actions recorded: got:%d want:%d", len(rec.Actions), len(want))
 	}
@@ -70,22 +94,4 @@ func TestRecorder(t *testing.T) {
 	case !strings.HasPrefix(err.Error(), "unknown font: Foo"):
 		t.Errorf("unexpected error: %v", err)
 	}
-}
-
-var img image.Image = image.NewGray(image.Rect(0, 0, 20, 20))
-
-var want = []string{
-	`FillString("LiberationSerif-Regular", 12, 0, 10, "Text")`,
-	`Comment("End of preamble")`,
-	`Scale(1, 2)`,
-	`Rotate(0.72)`,
-	`gonum.org/v1/plot/vg/recorder/recorder_test.go:26 Stroke(vg.Path{vg.PathComp{Type:0, Pos:vg.Point{X:3, Y:4}, Control:[]vg.Point(nil), Radius:0, Start:0, Angle:0}})`,
-	`gonum.org/v1/plot/vg/recorder/recorder_test.go:27 Push()`,
-	`gonum.org/v1/plot/vg/recorder/recorder_test.go:28 Pop()`,
-	`gonum.org/v1/plot/vg/recorder/recorder_test.go:29 Translate(3, 4)`,
-	`SetLineWidth(100)`,
-	`SetLineDash([]font.Length{2, 5}, 6)`,
-	`SetColor(color.RGBA{R:0x65, G:0x23, B:0xf2, A:0x0})`,
-	`Fill(vg.Path{vg.PathComp{Type:0, Pos:vg.Point{X:3, Y:4}, Control:[]vg.Point(nil), Radius:0, Start:0, Angle:0}, vg.PathComp{Type:1, Pos:vg.Point{X:2, Y:3}, Control:[]vg.Point(nil), Radius:0, Start:0, Angle:0}, vg.PathComp{Type:4, Pos:vg.Point{X:0, Y:0}, Control:[]vg.Point(nil), Radius:0, Start:0, Angle:0}})`,
-	`DrawImage(vg.Rectangle{Min:vg.Point{X:0, Y:0}, Max:vg.Point{X:10, Y:10}}, {image.Rectangle{Min:image.Point{X:0, Y:0}, Max:image.Point{X:20, Y:20}}, IMAGE:iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAFElEQVR4nGJiwAJGBQeVICAAAP//JBgAKeMueQ8AAAAASUVORK5CYII=})`,
 }
