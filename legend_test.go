@@ -13,3 +13,7 @@ import (
 func TestLegend_standalone(t *testing.T) {
 	cmpimg.CheckPlot(ExampleLegend_standalone, t, "legend_standalone.png")
 }
+
+func TestLegend_outside(t *testing.T) {
+	cmpimg.CheckPlot(ExampleLegend_outside, t, "legend_inside.png", "legend_outside.png")
+}

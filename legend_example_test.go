@@ -9,10 +9,45 @@ import (
 	"os"
 
 	"gonum.org/v1/plot"
+	"gonum.org/v1/plot/plotter"
 	"gonum.org/v1/plot/vg"
 	"gonum.org/v1/plot/vg/draw"
 	"gonum.org/v1/plot/vg/vgimg"
 )
+
+// This example places the same scatter plot legend inside and outside the axes.
+func ExampleLegend_outside() {
+	p := plot.New()
+	points, err := plotter.NewScatter(plotter.XYs{{X: 1, Y: 1}})
+	if err != nil {
+		panic(err)
+	}
+	p.Add(points)
+	p.Legend.Add("Sample", points)
+	p.Legend.Top = true
+
+	const width, height = 4 * vg.Inch, 2 * vg.Inch
+	if err := p.Save(width, height, "testdata/legend_inside.png"); err != nil {
+		panic(err)
+	}
+
+	img := vgimg.New(width, height)
+	c := draw.New(img)
+	// Reserve the width of the legend and a gap to its left.
+	margin := p.Legend.Rectangle(c).Size().X + vg.Millimeter*2
+	p.Legend.XOffs = margin
+	p.Draw(draw.Crop(c, 0, -margin, 0, 0))
+
+	f, err := os.Create("testdata/legend_outside.png")
+	if err != nil {
+		panic(err)
+	}
+	defer f.Close()
+	png := vgimg.PngCanvas{Canvas: img}
+	if _, err := png.WriteTo(f); err != nil {
+		panic(err)
+	}
+}
 
 type exampleThumbnailer struct {
 	color.Color
