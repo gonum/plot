@@ -149,10 +149,10 @@ func (p *Plot) Draw(c draw.Canvas) {
 	}
 
 	if p.Title.Text != "" {
-		descent := p.Title.TextStyle.FontExtents().Descent
-		c.FillText(p.Title.TextStyle, vg.Point{X: c.Center().X, Y: c.Max.Y + descent}, p.Title.Text)
-
 		rect := p.Title.TextStyle.Rectangle(p.Title.Text)
+		pos := vg.Point{X: c.Center().X, Y: c.Max.Y + p.titleOffset(rect)}
+		c.FillText(p.Title.TextStyle, pos, p.Title.Text)
+
 		c.Max.Y -= rect.Size().Y
 		c.Max.Y -= p.Title.Padding
 	}
@@ -174,6 +174,15 @@ func (p *Plot) Draw(c draw.Canvas) {
 	}
 
 	p.Legend.Draw(draw.Crop(c, ywidth, 0, xheight, 0))
+}
+
+// titleOffset returns the baseline offset from the top of the canvas.
+func (p *Plot) titleOffset(rect vg.Rectangle) vg.Length {
+	if p.Title.TextStyle.Rotation == 0 {
+		return p.Title.TextStyle.FontExtents().Descent
+	}
+	// Rotation changes which corner of the text is highest.
+	return -rect.Max.Y
 }
 
 // DataCanvas returns a new draw.Canvas that
@@ -219,10 +228,9 @@ func (p *Plot) DrawGlyphBoxes(c draw.Canvas) {
 		title += rect.Size().Y
 		title += p.Title.Padding
 		box := GlyphBox{
-			Rectangle: rect.Add(vg.Point{
-				X: c.Center().X,
-				Y: c.Max.Y,
-			}),
+			X:         0.5,
+			Y:         1,
+			Rectangle: rect.Add(vg.Point{Y: p.titleOffset(rect)}),
 		}
 		drawBox(c, box)
 	}

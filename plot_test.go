@@ -189,3 +189,56 @@ func TestDrawGlyphBoxes(t *testing.T) {
 		}
 	}, t, "glyphbox_"+runtime.GOARCH+".png")
 }
+
+type titleBounds struct {
+	text.Handler
+	rect vg.Rectangle
+}
+
+func (h *titleBounds) Draw(_ vg.Canvas, txt string, sty text.Style, pt vg.Point) {
+	h.rect = sty.Rectangle(txt).Add(pt)
+}
+
+func TestRotatedTitleBounds(t *testing.T) {
+	for name, handler := range map[string]text.Handler{
+		"plain": plot.DefaultTextHandler,
+		"latex": text.Latex{Fonts: plot.DefaultTextHandler.Cache()},
+	} {
+		for _, angle := range []float64{-90, -45, 45, 90} {
+			t.Run(fmt.Sprintf("%s/%g", name, angle), func(t *testing.T) {
+				p := plot.New()
+				p.HideAxes()
+				h := &titleBounds{Handler: handler}
+				p.Title.Text = "Seasonal rainfall anomaly"
+				p.Title.Padding = 3
+				p.Title.TextStyle.Handler = h
+				p.Title.TextStyle.Rotation = angle * math.Pi / 180
+
+				rec := new(recorder.Canvas)
+				c := draw.Crop(draw.NewCanvas(rec, 360, 300), 24, -36, 25, -90)
+				p.Draw(c)
+				bottom := p.DataCanvas(c).Max.Y + p.Title.Padding
+				const tol = 1e-9
+				if math.Abs(float64(h.rect.Min.Y-bottom)) > tol || math.Abs(float64(h.rect.Max.Y-c.Max.Y)) > tol {
+					t.Errorf("drawn title y bounds: got [%v, %v], want [%v, %v]", h.rect.Min.Y, h.rect.Max.Y, bottom, c.Max.Y)
+				}
+
+				rec.Reset()
+				p.DrawGlyphBoxes(c)
+				for _, op := range rec.Actions {
+					if stroke, ok := op.(*recorder.Stroke); ok {
+						// With the axes hidden, the first outline is the title's.
+						min, max := stroke.Path[0].Pos, stroke.Path[2].Pos
+						for _, delta := range []vg.Length{min.X - h.rect.Min.X, min.Y - h.rect.Min.Y, max.X - h.rect.Max.X, max.Y - h.rect.Max.Y} {
+							if math.Abs(float64(delta)) > tol {
+								t.Fatalf("title glyph box: got [%v, %v], want %v", min, max, h.rect)
+							}
+						}
+						return
+					}
+				}
+				t.Error("missing title glyph box")
+			})
+		}
+	}
+}
