@@ -7,7 +7,6 @@ package plotter
 import (
 	"cmp"
 	"image/color"
-	"maps"
 	"math"
 	"slices"
 	"sort"
@@ -318,9 +317,8 @@ func contourPaths(m GridXYZ, levels []float64, trX, trY func(float64) vg.Length)
 	// furcation so it may be that the path ends at middle node
 	// of another path. This needs to be investigated.
 
-	// Only examine the original paths. Splitting a path can add new
-	// contours to the set while we are traversing it.
-	for _, c := range slices.Collect(maps.Keys(conts)) {
+	// Excise loops from crossed paths.
+	for c := range conts {
 		// Always try to do quick excision in production if possible.
 		c.exciseLoops(conts, true)
 	}
@@ -333,20 +331,17 @@ func contourPaths(m GridXYZ, levels []float64, trX, trY func(float64) vg.Length)
 	// Stroke paths in a reproducible order without changing the direction
 	// or start of any contour. Paths may share their first point.
 	for _, level := range paths {
-		slices.SortFunc(level, compareContourPaths)
+		slices.SortFunc(level, func(a, b vg.Path) int {
+			return slices.CompareFunc(a, b, func(p, q vg.PathComp) int {
+				if c := cmp.Compare(p.Pos.X, q.Pos.X); c != 0 {
+					return c
+				}
+				return cmp.Compare(p.Pos.Y, q.Pos.Y)
+			})
+		})
 	}
 
 	return paths
-}
-
-func compareContourPaths(a, b vg.Path) int {
-	// Each contour consists of a move followed by straight line segments.
-	return slices.CompareFunc(a, b, func(p, q vg.PathComp) int {
-		if c := cmp.Compare(p.Pos.X, q.Pos.X); c != 0 {
-			return c
-		}
-		return cmp.Compare(p.Pos.Y, q.Pos.Y)
-	})
 }
 
 // contourSet hold a working collection of contours.
