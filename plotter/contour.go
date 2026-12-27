@@ -5,6 +5,7 @@
 package plotter
 
 import (
+	"cmp"
 	"image/color"
 	"math"
 	"slices"
@@ -326,6 +327,18 @@ func contourPaths(m GridXYZ, levels []float64, trX, trY func(float64) vg.Length)
 	paths := make(map[float64][]vg.Path)
 	for c := range conts {
 		paths[c.z] = append(paths[c.z], c.path(trX, trY))
+	}
+	// Stroke paths in a reproducible order without changing the direction
+	// or start of any contour. Paths may share their first point.
+	for _, level := range paths {
+		slices.SortFunc(level, func(a, b vg.Path) int {
+			return slices.CompareFunc(a, b, func(p, q vg.PathComp) int {
+				if c := cmp.Compare(p.Pos.X, q.Pos.X); c != 0 {
+					return c
+				}
+				return cmp.Compare(p.Pos.Y, q.Pos.Y)
+			})
+		})
 	}
 
 	return paths
