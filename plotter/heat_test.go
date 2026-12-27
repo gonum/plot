@@ -6,6 +6,7 @@ package plotter_test
 
 import (
 	"fmt"
+	"image/color"
 	"math"
 	"testing"
 
@@ -14,6 +15,7 @@ import (
 	"gonum.org/v1/plot/cmpimg"
 	"gonum.org/v1/plot/palette"
 	"gonum.org/v1/plot/plotter"
+	"gonum.org/v1/plot/vg"
 	"gonum.org/v1/plot/vg/draw"
 	"gonum.org/v1/plot/vg/vgimg"
 )
@@ -90,4 +92,45 @@ func TestHeatMapDims(t *testing.T) {
 
 func TestRasterHeatMap(t *testing.T) {
 	cmpimg.CheckPlot(ExampleHeatMap_rasterized, t, "rasterHeatMap.png")
+}
+
+func TestHeatMapNonFiniteZ(t *testing.T) {
+	pal := palette.Heat(2, 1)
+	under, over, missing := color.Black, color.Gray{Y: 64}, color.Gray{Y: 128}
+	for _, raster := range []bool{false, true} {
+		t.Run(fmt.Sprintf("rasterized=%t", raster), func(t *testing.T) {
+			check := func(h *plotter.HeatMap, want ...color.Color) {
+				t.Helper()
+				h.Rasterized = raster
+				h.Underflow, h.Overflow, h.NaN = under, over, missing
+				p := plot.New()
+				p.Add(h)
+				// At 72 dpi each one-point cell covers exactly one pixel.
+				c := vgimg.NewWith(vgimg.UseWH(vg.Length(len(want)), 1), vgimg.UseDPI(72))
+				h.Plot(draw.New(c), p)
+				for x, col := range want {
+					got := c.Image().At(x, 0)
+					if color.RGBAModel.Convert(got) != color.RGBAModel.Convert(col) {
+						t.Errorf("cell %d: got %v, want %v", x, got, col)
+					}
+				}
+			}
+
+			data := []float64{math.Inf(-1), -2, math.NaN(), 3, math.Inf(1)}
+			h := plotter.NewHeatMap(offsetUnitGrid{Data: mat.NewDense(1, len(data), data)}, pal)
+			if h.Min != -2 || h.Max != 3 {
+				t.Errorf("got range [%v, %v], want [-2, 3]", h.Min, h.Max)
+			}
+			check(h, under, pal.Colors()[0], missing, pal.Colors()[1], over)
+
+			h.Min = math.Inf(-1)
+			check(h, missing, missing, missing, missing, over)
+
+			h = plotter.NewHeatMap(offsetUnitGrid{Data: mat.NewDense(1, 1, []float64{math.Inf(1)})}, pal)
+			if !math.IsNaN(h.Min) || !math.IsNaN(h.Max) {
+				t.Errorf("got range [%v, %v], want NaN bounds", h.Min, h.Max)
+			}
+			check(h, missing)
+		})
+	}
 }

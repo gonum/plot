@@ -56,7 +56,7 @@ type HeatMap struct {
 	NaN color.Color
 
 	// Min and Max define the dynamic range of the
-	// heat map.
+	// heat map. A non-finite range maps in-range values to NaN.
 	Min, Max float64
 
 	// Rasterized indicates whether the heatmap
@@ -64,11 +64,11 @@ type HeatMap struct {
 	Rasterized bool
 }
 
-// NewHeatMap creates as new heat map plotter for the given data,
-// using the provided palette. If g has Min and Max methods that return
-// a float, those returned values are used to set the respective HeatMap
-// fields. If the returned HeatMap is used when Min is greater than Max,
-// the Plot method will panic.
+// NewHeatMap creates a heat map plotter for the given data using the
+// provided palette. If g has Min and Max methods that return a float,
+// their values set the respective HeatMap fields. Otherwise the range
+// is taken from the finite Z values. If there are none, both bounds
+// are NaN. If Min is greater than Max, the Plot method will panic.
 func NewHeatMap(g GridXYZ, p palette.Palette) *HeatMap {
 	var min, max float64
 	type minMaxer interface {
@@ -84,12 +84,15 @@ func NewHeatMap(g GridXYZ, p palette.Palette) *HeatMap {
 		for i := range c {
 			for j := range r {
 				v := g.Z(i, j)
-				if math.IsNaN(v) {
+				if math.IsNaN(v) || math.IsInf(v, 0) {
 					continue
 				}
 				min = math.Min(min, v)
 				max = math.Max(max, v)
 			}
+		}
+		if min > max {
+			min, max = math.NaN(), math.NaN()
 		}
 	}
 
@@ -110,6 +113,31 @@ func (h *HeatMap) Plot(c draw.Canvas, plt *plot.Plot) {
 	}
 }
 
+// colorMap returns the color for each Z value in the heat map.
+func (h *HeatMap) colorMap() func(float64) color.Color {
+	pal := h.Palette.Colors()
+	if len(pal) == 0 {
+		panic("heatmap: empty palette")
+	}
+	span := h.Max - h.Min
+	scale := float64(len(pal)-1) / span
+	// An infinite span gives a zero scale, but multiplying it by
+	// an infinite offset produces NaN, which is not a palette index.
+	valid := CheckFloats(span, scale) == nil
+	return func(v float64) color.Color {
+		switch {
+		case v < h.Min:
+			return h.Underflow
+		case v > h.Max:
+			return h.Overflow
+		case !valid, math.IsNaN(v):
+			return h.NaN
+		default:
+			return pal[int((v-h.Min)*scale+0.5)]
+		}
+	}
+}
+
 // plotRasterized plots the heatmap using raster-based drawing.
 func (h *HeatMap) plotRasterized(c draw.Canvas, plt *plot.Plot) {
 	cols, rows := h.GridXYZ.Dims()
@@ -118,23 +146,10 @@ func (h *HeatMap) plotRasterized(c draw.Canvas, plt *plot.Plot) {
 		Max: image.Point{X: cols, Y: rows},
 	})
 
-	pal := h.Palette.Colors()
-	ps := float64(len(pal)-1) / (h.Max - h.Min)
+	colorAt := h.colorMap()
 	for i := range cols {
 		for j := range rows {
-			var col color.Color
-			switch v := h.GridXYZ.Z(i, j); {
-			case v < h.Min:
-				col = h.Underflow
-			case v > h.Max:
-				col = h.Overflow
-			case math.IsNaN(v), math.IsInf(ps, 0):
-				col = h.NaN
-			default:
-				col = pal[int((v-h.Min)*ps+0.5)] // Apply palette scaling.
-			}
-
-			if col != nil {
+			if col := colorAt(h.GridXYZ.Z(i, j)); col != nil {
 				img.Set(i, rows-j-1, col)
 			}
 		}
@@ -150,12 +165,7 @@ func (h *HeatMap) plotVectorized(c draw.Canvas, plt *plot.Plot) {
 	if h.Min > h.Max {
 		panic("contour: invalid Z range: min greater than max")
 	}
-	pal := h.Palette.Colors()
-	if len(pal) == 0 {
-		panic("heatmap: empty palette")
-	}
-	// ps scales the palette uniformly across the data range.
-	ps := float64(len(pal)-1) / (h.Max - h.Min)
+	colorAt := h.colorMap()
 
 	trX, trY := plt.Transforms(&c)
 
@@ -211,18 +221,7 @@ func (h *HeatMap) plotVectorized(c draw.Canvas, plt *plot.Plot) {
 			pa.Line(vg.Point{X: x, Y: dy})
 			pa.Close()
 
-			var col color.Color
-			switch v := h.GridXYZ.Z(i, j); {
-			case v < h.Min:
-				col = h.Underflow
-			case v > h.Max:
-				col = h.Overflow
-			case math.IsNaN(v), math.IsInf(ps, 0):
-				col = h.NaN
-			default:
-				col = pal[int((v-h.Min)*ps+0.5)] // Apply palette scaling.
-			}
-			if col != nil {
+			if col := colorAt(h.GridXYZ.Z(i, j)); col != nil {
 				c.SetColor(col)
 				c.Fill(pa)
 			}
