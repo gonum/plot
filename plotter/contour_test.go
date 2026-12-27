@@ -181,6 +181,51 @@ func TestContourPaths(t *testing.T) {
 	}
 }
 
+func TestContourPathsSharedStart(t *testing.T) {
+	// Three of the loops start at the centre. Their second points
+	// determine the order, even though the lengths also match.
+	m := unitGrid{mat.NewDense(3, 3, []float64{
+		1, 0, 1,
+		0, 0, 0,
+		1, 0, 1,
+	})}
+	got := contourPaths(m, []float64{0}, unity, unity)[0]
+	if len(got) != 4 {
+		t.Fatalf("got %d paths, want 4", len(got))
+	}
+	centre := vg.Point{X: 1, Y: 1}
+	for i, next := range []vg.Point{{X: 0, Y: 1}, {X: 1, Y: 0}, {X: 2, Y: 1}} {
+		p := got[i]
+		if len(p) != 3 || p[0].Pos != centre || p[1].Pos != next || p[2].Pos != centre {
+			t.Errorf("path %d: got %v, want %v to %v and back", i, p, centre, next)
+		}
+	}
+}
+
+func TestContourPathsDeterministic(t *testing.T) {
+	m := unitGrid{mat.NewDense(3, 4, []float64{
+		2, 1, 4, 3,
+		6, 7, 2, 5,
+		9, 10, 11, 12,
+	})}
+	// Both levels have open and closed paths.
+	levels := []float64{2.5, 3.5}
+	want := contourPaths(m, levels, unity, unity)
+	for _, z := range levels {
+		if n := len(want[z]); n != len(wantContours[z]) {
+			t.Fatalf("unexpected number of paths at level %g: got %d, want %d", z, n, len(wantContours[z]))
+		}
+	}
+	for i := 1; i < 50; i++ {
+		got := contourPaths(m, levels, unity, unity)
+		for _, z := range levels {
+			if !reflect.DeepEqual(got[z], want[z]) {
+				t.Fatalf("paths changed at level %g on run %d:\n\tgot:%+v\n\twant:%+v", z, i+1, got[z], want[z])
+			}
+		}
+	}
+}
+
 type byLength []vg.Path
 
 func (p byLength) Len() int           { return len(p) }
