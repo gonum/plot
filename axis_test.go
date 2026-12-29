@@ -152,6 +152,31 @@ func TestInvertedScale_Normalize(t *testing.T) {
 	}
 }
 
+func TestAxisEndLabelGlyphBoxes(t *testing.T) {
+	for _, scale := range []Normalizer{LinearScale{}, LogScale{}, InvertedScale{LinearScale{}}} {
+		p := New()
+		for _, a := range []*Axis{&p.X, &p.Y} {
+			a.Min, a.Max = 1, 100
+			a.Scale = scale
+			a.Tick.Marker = ConstantTicks(nil)
+			a.Label.Text = "Axis"
+			a.Label.Position = +1 // Right edge for X, top edge for Y.
+		}
+
+		// The label extends one text width back from the edge of the canvas.
+		w := p.X.Label.TextStyle.Width(p.X.Label.Text)
+		x := horizontalAxis{p.X}.GlyphBoxes(p)[0]
+		if x.X != 1 || x.Min.X != -w || x.Max.X != 0 {
+			t.Errorf("%T: unexpected right-aligned label box: %+v, want X=1 and offsets [%v, 0]", scale, x, -w)
+		}
+		y := verticalAxis{p.Y}.GlyphBoxes(p)[0]
+		// Allow for rounding when rotating the Y label by a quarter turn.
+		if y.Y != 1 || math.Abs(float64(y.Min.Y+w)) > 1e-12 || math.Abs(float64(y.Max.Y)) > 1e-12 {
+			t.Errorf("%T: unexpected top-aligned label box: %+v, want Y=1 and offsets [%v, 0]", scale, y, -w)
+		}
+	}
+}
+
 func TestAxisPadding(t *testing.T) {
 	for _, padding := range []int{0, 5, 10} {
 		t.Run(fmt.Sprintf("padding-%d", padding), func(t *testing.T) {
