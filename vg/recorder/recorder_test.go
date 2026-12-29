@@ -5,8 +5,11 @@
 package recorder
 
 import (
+	"bytes"
+	"encoding/base64"
 	"image"
 	"image/color"
+	"image/png"
 	"strings"
 	"testing"
 
@@ -79,13 +82,25 @@ var want = []string{
 	`Comment("End of preamble")`,
 	`Scale(1, 2)`,
 	`Rotate(0.72)`,
-	`gonum.org/v1/plot/vg/recorder/recorder_test.go:26 Stroke(vg.Path{vg.PathComp{Type:0, Pos:vg.Point{X:3, Y:4}, Control:[]vg.Point(nil), Radius:0, Start:0, Angle:0}})`,
-	`gonum.org/v1/plot/vg/recorder/recorder_test.go:27 Push()`,
-	`gonum.org/v1/plot/vg/recorder/recorder_test.go:28 Pop()`,
-	`gonum.org/v1/plot/vg/recorder/recorder_test.go:29 Translate(3, 4)`,
+	`gonum.org/v1/plot/vg/recorder/recorder_test.go:29 Stroke(vg.Path{vg.PathComp{Type:0, Pos:vg.Point{X:3, Y:4}, Control:[]vg.Point(nil), Radius:0, Start:0, Angle:0}})`,
+	`gonum.org/v1/plot/vg/recorder/recorder_test.go:30 Push()`,
+	`gonum.org/v1/plot/vg/recorder/recorder_test.go:31 Pop()`,
+	`gonum.org/v1/plot/vg/recorder/recorder_test.go:32 Translate(3, 4)`,
 	`SetLineWidth(100)`,
 	`SetLineDash([]font.Length{2, 5}, 6)`,
 	`SetColor(color.RGBA{R:0x65, G:0x23, B:0xf2, A:0x0})`,
 	`Fill(vg.Path{vg.PathComp{Type:0, Pos:vg.Point{X:3, Y:4}, Control:[]vg.Point(nil), Radius:0, Start:0, Angle:0}, vg.PathComp{Type:1, Pos:vg.Point{X:2, Y:3}, Control:[]vg.Point(nil), Radius:0, Start:0, Angle:0}, vg.PathComp{Type:4, Pos:vg.Point{X:0, Y:0}, Control:[]vg.Point(nil), Radius:0, Start:0, Angle:0}})`,
-	`DrawImage(vg.Rectangle{Min:vg.Point{X:0, Y:0}, Max:vg.Point{X:10, Y:10}}, {image.Rectangle{Min:image.Point{X:0, Y:0}, Max:image.Point{X:20, Y:20}}, IMAGE:iVBORw0KGgoAAAANSUhEUgAAABQAAAAUCAAAAACo4kLRAAAAFElEQVR4nGJiwAJGBQeVICAAAP//JBgAKeMueQ8AAAAASUVORK5CYII=})`,
+	`DrawImage(vg.Rectangle{Min:vg.Point{X:0, Y:0}, Max:vg.Point{X:10, Y:10}}, {image.Rectangle{Min:image.Point{X:0, Y:0}, Max:image.Point{X:20, Y:20}}, IMAGE:` + encodePNG(img) + `})`,
+}
+
+// encodePNG returns the base64 encoding of img as a PNG. The expected
+// value is constructed at run time since the compressed form depends
+// on the version of Go.
+func encodePNG(img image.Image) string {
+	var buf bytes.Buffer
+	err := png.Encode(&buf, img)
+	if err != nil {
+		panic(err)
+	}
+	return base64.StdEncoding.EncodeToString(buf.Bytes())
 }

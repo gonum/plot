@@ -13,6 +13,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -44,14 +45,20 @@ func TestDiff(t *testing.T) {
 		t.Errorf("unexpected bound for diff: got:%+v want:%+v", rect, dst.Bounds())
 	}
 
-	var buf bytes.Buffer
-	err = png.Encode(&buf, dst)
+	// Compare pixels rather than encoded bytes, since the
+	// compressed form depends on the version of Go.
+	wantDiff, err := png.Decode(base64.NewDecoder(base64.StdEncoding, strings.NewReader(wantDiffEncoded)))
 	if err != nil {
-		t.Fatalf("failed to encode difference png: %v", err)
+		t.Fatalf("failed to decode golden difference png: %v", err)
 	}
-	gotDiff := base64.StdEncoding.EncodeToString(buf.Bytes())
-	if gotDiff != wantDiffEncoded {
-		t.Errorf("unexpected encoded diff value:\ngot:%s\nwant:%s", gotDiff, wantDiffEncoded)
+	if !reflect.DeepEqual(dst, wantDiff) {
+		var buf bytes.Buffer
+		err = png.Encode(&buf, dst)
+		if err != nil {
+			t.Fatalf("failed to encode difference png: %v", err)
+		}
+		gotDiffEncoded := base64.StdEncoding.EncodeToString(buf.Bytes())
+		t.Errorf("unexpected diff image:\ngot:%s\nwant:%s", gotDiffEncoded, wantDiffEncoded)
 	}
 }
 
