@@ -313,17 +313,19 @@ func (a horizontalAxis) GlyphBoxes(p *Plot) []GlyphBox {
 	)
 
 	if a.Label.Text != "" {
+		var dx vg.Length
 		x := a.Norm(p.X.Max)
 		switch a.Label.Position {
 		case draw.PosCenter:
 			x = a.Norm(0.5 * (p.X.Max + p.X.Min))
 		case draw.PosRight:
-			x -= a.Norm(0.5 * a.Label.TextStyle.Width(a.Label.Text).Points()) // FIXME(sbinet): want data coordinates
+			x = 1
+			dx = -a.Label.TextStyle.Width(a.Label.Text) / 2
 		}
 		descent := a.Label.TextStyle.FontExtents().Descent
 		boxes = append(boxes, GlyphBox{
 			X:         x,
-			Rectangle: a.Label.TextStyle.Rectangle(a.Label.Text).Add(vg.Point{Y: yoff + descent}),
+			Rectangle: a.Label.TextStyle.Rectangle(a.Label.Text).Add(vg.Point{X: dx, Y: yoff + descent}),
 		})
 		yoff += a.Label.TextStyle.Height(a.Label.Text)
 		yoff += a.Label.Padding
@@ -440,12 +442,14 @@ func (a verticalAxis) GlyphBoxes(p *Plot) []GlyphBox {
 	)
 
 	if a.Label.Text != "" {
+		var dy vg.Length
 		yoff := a.Norm(p.Y.Max)
 		switch a.Label.Position {
 		case draw.PosCenter:
 			yoff = a.Norm(0.5 * (p.Y.Max + p.Y.Min))
 		case draw.PosTop:
-			yoff -= a.Norm(0.5 * a.Label.TextStyle.Width(a.Label.Text).Points()) // FIXME(sbinet): want data coordinates
+			yoff = 1
+			dy = -a.Label.TextStyle.Width(a.Label.Text) / 2
 		}
 
 		sty := a.Label.TextStyle
@@ -455,7 +459,7 @@ func (a verticalAxis) GlyphBoxes(p *Plot) []GlyphBox {
 		descent := a.Label.TextStyle.FontExtents().Descent
 		boxes = append(boxes, GlyphBox{
 			Y:         yoff,
-			Rectangle: sty.Rectangle(a.Label.Text).Add(vg.Point{X: xoff - descent}),
+			Rectangle: sty.Rectangle(a.Label.Text).Add(vg.Point{X: xoff - descent, Y: dy}),
 		})
 		xoff += descent
 		xoff += a.Label.Padding
