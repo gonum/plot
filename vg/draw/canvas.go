@@ -370,6 +370,10 @@ func (c *Canvas) Y(y float64) vg.Length {
 // and maximum x and y values of the Canvas's Rectangle.
 // Note that cropping the right and top sides of the canvas
 // requires specifying negative values of right and top.
+//
+// Crop changes the drawing rectangle without translating the coordinate system.
+// For example, to anchor text at the lower-left corner of the cropped area,
+// use the returned canvas's Min rather than vg.Point{}.
 func Crop(c Canvas, left, right, bottom, top vg.Length) Canvas {
 	minpt := vg.Point{
 		X: c.Min.X + left,

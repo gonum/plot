@@ -10,16 +10,35 @@ import (
 	"reflect"
 	"testing"
 
+	"gonum.org/v1/plot"
+	"gonum.org/v1/plot/font"
 	"gonum.org/v1/plot/vg"
 	"gonum.org/v1/plot/vg/draw"
 	"gonum.org/v1/plot/vg/recorder"
+	"gonum.org/v1/plot/vg/vgimg"
 
 	_ "gonum.org/v1/plot/vg/vgeps"
-	_ "gonum.org/v1/plot/vg/vgimg"
 	_ "gonum.org/v1/plot/vg/vgpdf"
 	_ "gonum.org/v1/plot/vg/vgsvg"
 	_ "gonum.org/v1/plot/vg/vgtex"
 )
+
+func ExampleCrop_text() {
+	c := draw.New(vgimg.New(100, 60))
+	cropped := draw.Crop(c, 20, 0, 10, 0)
+
+	style := draw.TextStyle{
+		Color:   color.Black,
+		Font:    font.From(plot.DefaultFont, 10),
+		Handler: plot.DefaultTextHandler,
+	}
+	anchor := cropped.Min
+	cropped.FillText(style, anchor, "Lower left")
+	fmt.Printf("label anchor: (%g, %g)\n", anchor.X, anchor.Y)
+
+	// Output:
+	// label anchor: (20, 10)
+}
 
 func TestCrop(t *testing.T) {
 	ls := draw.LineStyle{
