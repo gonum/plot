@@ -8,6 +8,7 @@ import (
 	"image/color"
 	"math"
 	"strconv"
+	"strings"
 	"time"
 
 	"gonum.org/v1/plot/font"
@@ -578,6 +579,8 @@ func maxInt(a, b int) int {
 type LogTicks struct {
 	// Prec specifies the precision of tick rendering
 	// according to the documentation for strconv.FormatFloat.
+	// When the range falls between minor ticks, zero selects the
+	// shortest precise representation of each endpoint.
 	Prec int
 }
 
@@ -590,9 +593,9 @@ func (t LogTicks) Ticks(min, max float64) []Tick {
 	}
 
 	val := math.Pow10(int(math.Log10(min)))
-	max = math.Pow10(int(math.Ceil(math.Log10(max))))
+	limit := math.Pow10(int(math.Ceil(math.Log10(max))))
 	var ticks []Tick
-	for val < max {
+	for val < limit {
 		for i := 1; i < 10; i++ {
 			if i == 1 {
 				ticks = append(ticks, Tick{Value: val, Label: formatFloatTick(val, t.Prec)})
@@ -603,6 +606,59 @@ func (t LogTicks) Ticks(min, max float64) []Tick {
 	}
 	ticks = append(ticks, Tick{Value: val, Label: formatFloatTick(val, t.Prec)})
 
+	for _, tick := range ticks {
+		if !tick.IsMinor() && min <= tick.Value && tick.Value <= max {
+			return ticks
+		}
+	}
+	if !(min < max) {
+		return ticks
+	}
+
+	// No major tick is visible. Keep the outer bounds for AutoRescale.
+	first, last := ticks[0].Value, ticks[len(ticks)-1].Value
+	ticks = ticks[:0]
+	if first < min {
+		ticks = append(ticks, Tick{Value: first})
+	}
+
+	// Use the decimal exponent directly. Log10 can round across a power
+	// of ten, and multiplying by 0.1 can put a tick just beyond 0.3.
+	_, exp, _ := strings.Cut(strconv.FormatFloat(min, 'e', -1, 64), "e")
+	var values [10]float64
+	for i := range values {
+		values[i], _ = strconv.ParseFloat(strconv.Itoa(i+1)+"e"+exp, 64)
+	}
+
+	// If a power of ten was lost to rounding, restore it. Otherwise
+	// label the visible minor ticks.
+	major := values[0] == min || values[9] <= max
+	start := len(ticks)
+	for i, v := range values {
+		if v < min || max < v {
+			continue
+		}
+		tick := Tick{Value: v}
+		if !major || i == 0 || i == 9 {
+			tick.Label = formatFloatTick(v, t.Prec)
+		}
+		ticks = append(ticks, tick)
+	}
+	if len(ticks) == start {
+		// Between minor ticks the default single digit can make
+		// the two endpoint labels identical.
+		prec := t.Prec
+		if prec == 0 {
+			prec = -1
+		}
+		ticks = append(ticks,
+			Tick{Value: min, Label: formatFloatTick(min, prec)},
+			Tick{Value: max, Label: formatFloatTick(max, prec)},
+		)
+	}
+	if last > max && !math.IsInf(last, 1) {
+		ticks = append(ticks, Tick{Value: last})
+	}
 	return ticks
 }
 

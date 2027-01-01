@@ -110,6 +110,64 @@ func labelsOf(ticks []Tick) []string {
 	return labels
 }
 
+func TestLogTicksLabels(t *testing.T) {
+	for _, test := range []struct {
+		min, max float64
+		prec     int
+		want     []string
+	}{
+		// Y range from issue #747, rounded to two decimal places.
+		{1.83, 5.88, 0, []string{"2", "3", "4", "5"}},
+		{0.183, 0.588, 0, []string{"0.2", "0.3", "0.4", "0.5"}},
+		{0.2, 0.3, -1, []string{"0.2", "0.3"}},
+		{1.83e-300, 5.88e-300, 0, []string{"2e-300", "3e-300", "4e-300", "5e-300"}},
+		// A range between adjacent minor ticks.
+		{1.21, 1.29, 0, []string{"1.21", "1.29"}},
+		{1.213, 1.286, 3, []string{"1.21", "1.29"}},
+		// A visible power of ten keeps the usual major ticks.
+		{0.1, 0.85, 0, []string{"0.1"}},
+		{0.0001, 0.00085, 0, []string{"0.0001"}},
+		{1e30, 8.5e30, 0, []string{"1e+30"}},
+		// The logarithm can round across a power of ten in either direction.
+		{1e-29, 3e-29, 0, []string{"1e-29"}},
+		{math.Nextafter(1e15, math.Inf(1)), 3e15, 0, []string{"2e+15", "3e+15"}},
+		{0.09999999999999998, 0.09999999999999999, 0, []string{"0.09999999999999998", "0.09999999999999999"}},
+		{1.2e37, 1e38, 0, []string{"1e+38"}},
+		{1, 5.88, 0, []string{"1"}},
+		{1.83, 10, -1, []string{"10"}},
+		{1, 100, -1, []string{"1", "10", "100"}},
+	} {
+		ticks := LogTicks{Prec: test.prec}.Ticks(test.min, test.max)
+		var got []string
+		for _, tick := range ticks {
+			if test.min <= tick.Value && tick.Value <= test.max && !tick.IsMinor() {
+				got = append(got, tick.Label)
+			}
+		}
+		if !reflect.DeepEqual(got, test.want) {
+			t.Errorf("visible labels for [%g, %g]: got %q, want %q", test.min, test.max, got, test.want)
+		}
+	}
+}
+
+func TestLogTicksAutoRescale(t *testing.T) {
+	for _, test := range []struct {
+		min, max, wantMin, wantMax float64
+	}{
+		{1.83, 5.88, 1, 10},
+		{0.183, 0.588, 0.183, 1},
+		{0.1, 0.85, 0.1, 1},
+		{0.0001, 0.00085, 0.0001, 0.001},
+	} {
+		a := Axis{Min: test.min, Max: test.max, AutoRescale: true}
+		a.Tick.Marker = LogTicks{}
+		a.sanitizeRange()
+		if a.Min != test.wantMin || a.Max != test.wantMax {
+			t.Errorf("got range [%g, %g], want [%g, %g]", a.Min, a.Max, test.wantMin, test.wantMax)
+		}
+	}
+}
+
 func TestTickerFunc_Ticks(t *testing.T) {
 	type args struct {
 		min float64
