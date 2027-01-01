@@ -120,7 +120,8 @@ func (p *Path) Line(pt Point) {
 
 // Arc adds an arc to the path defined by the center
 // point of the arc's circle, the radius of the circle
-// and the start and sweep angles.
+// and the start and sweep angles in radians. The center
+// point and radius are expressed in canvas coordinates.
 func (p *Path) Arc(pt Point, rad Length, s, a float64) {
 	*p = append(*p, PathComp{
 		Type:   ArcComp,
