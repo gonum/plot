@@ -187,3 +187,55 @@ func Example_writerToCanvas() {
 		log.Fatalf("could not close output image file: %+v", err)
 	}
 }
+
+func ExamplePath_Arc() {
+	p := plot.New()
+	p.Title.Text = "Arc plot"
+	p.X.Min, p.X.Max = -2, 2
+	p.Y.Min, p.Y.Max = -1, 2
+	p.Add(plotter.NewGrid())
+
+	c := vgimg.PngCanvas{Canvas: vgimg.New(8*vg.Centimeter, 5*vg.Centimeter)}
+	dc := draw.New(c)
+	// Draw the plot first so that its background does not cover the arc.
+	p.Draw(dc)
+
+	// Draw the upper semicircle of radius 1 centered at (0, 0) in data
+	// coordinates. Path.Arc takes canvas coordinates, not data coordinates.
+	data := p.DataCanvas(dc)
+	x, y := p.Transforms(&data)
+	center := vg.Point{X: x(0), Y: y(0)}
+	rx, ry := x(1)-center.X, y(1)-center.Y
+
+	// On linear axes, scaling the y direction accounts for the potentially
+	// different lengths of a data unit along each axis.
+	dc.Push()
+	dc.Translate(center)
+	dc.Scale(1, float64(ry/rx))
+	dc.SetLineStyle(draw.LineStyle{Color: color.RGBA{R: 255, A: 255}, Width: vg.Points(2)})
+	var path vg.Path
+	path.Move(vg.Point{X: rx})
+	path.Arc(vg.Point{}, rx, 0, math.Pi)
+	dc.Stroke(path)
+	dc.Pop()
+
+	// Encode the same canvas (pass an open file instead of a buffer to
+	// save it to disk). p.Save would draw the plot on a new canvas.
+	var buf bytes.Buffer
+	if _, err := c.WriteTo(&buf); err != nil {
+		log.Fatal(err)
+	}
+
+	// Check that the encoded image contains the arc at its apex (0, 1).
+	img, err := png.Decode(&buf)
+	if err != nil {
+		log.Fatal(err)
+	}
+	// PNG pixel coordinates have their origin at the upper left.
+	px := int(x(0).Dots(c.DPI()))
+	py := img.Bounds().Dy() - int(y(1).Dots(c.DPI())) - 1
+	r, g, b, _ := img.At(px, py).RGBA()
+	fmt.Println("Arc visible:", r > g && r > b)
+	// Output:
+	// Arc visible: true
+}
