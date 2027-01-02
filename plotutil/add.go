@@ -34,6 +34,9 @@ type item struct {
 // because they will be drawn in the order they are added
 // (i.e. later plots will be painted over earlier plots).
 //
+// Each call starts with Color(0) for the first area and uses
+// the next fill color for each subsequent area.
+//
 // If an error occurs then none of the plotters are added
 // to the plot, and the error is returned.
 func AddStackedAreaPlots(plt *plot.Plot, xs plotter.Valuer, vs ...any) error {
@@ -123,13 +126,11 @@ func AddBoxPlots(plt *plot.Plot, width vg.Length, vs ...any) error {
 }
 
 // AddScatters adds Scatter plotters to a plot.
-// The variadic arguments must be either strings
-// or plotter.XYers.  Each plotter.XYer is added to
-// the plot using the next color, and glyph shape
-// via the Color and Shape functions. If a
-// plotter.XYer is immediately preceeded by
-// a string then a legend entry is added to the plot
-// using the string as the name.
+// The arguments in vs must be strings or plotter.XYers.
+// A string immediately before a plotter.XYer supplies its legend label.
+//
+// Each call starts with Color(0) and Shape(0). Pass multiple data sets
+// in one call to cycle through the colors and glyph shapes.
 //
 // If an error occurs then none of the plotters are added
 // to the plot, and the error is returned.
@@ -169,14 +170,13 @@ func AddScatters(plt *plot.Plot, vs ...any) error {
 }
 
 // AddLines adds Line plotters to a plot.
-// The variadic arguments must be a string
-// or one of a plotting type, plotter.XYers or *plotter.Function.
-// Each plotting type is added to
-// the plot using the next color and dashes
-// shape via the Color and Dashes functions.
-// If a plotting type is immediately preceeded by
-// a string then a legend entry is added to the plot
-// using the string as the name.
+// Each argument in vs must be a string, a plotter.XYer or a *plotter.Function.
+// A string immediately before a series supplies its legend label.
+//
+// Each call starts with Color(0) and Dashes(0). For example,
+// AddLines(plt, a, b) gives b the next color and dash pattern.
+// Calling AddLines(plt, a) and AddLines(plt, b) separately gives
+// both lines the first color and dash pattern.
 //
 // If an error occurs then none of the plotters are added
 // to the plot, and the error is returned.
@@ -225,14 +225,13 @@ func AddLines(plt *plot.Plot, vs ...any) error {
 	return nil
 }
 
-// AddLinePoints adds Line and Scatter plotters to a
-// plot.  The variadic arguments must be either strings
-// or plotter.XYers.  Each plotter.XYer is added to
-// the plot using the next color, dashes, and glyph
-// shape via the Color, Dashes, and Shape functions.
-// If a plotter.XYer is immediately preceeded by
-// a string then a legend entry is added to the plot
-// using the string as the name.
+// AddLinePoints adds Line and Scatter plotters to a plot.
+// The arguments in vs must be strings or plotter.XYers.
+// A string immediately before a plotter.XYer supplies its legend label.
+//
+// Each call starts with Color(0), Dashes(0) and Shape(0). Pass multiple
+// data sets in one call to cycle through the colors, dash patterns
+// and glyph shapes.
 //
 // If an error occurs then none of the plotters are added
 // to the plot, and the error is returned.
@@ -282,9 +281,9 @@ func AddLinePoints(plt *plot.Plot, vs ...any) error {
 // to a plot.  The variadic arguments must be
 // of type plotter.XYer, and must be either a
 // plotter.XErrorer, plotter.YErrorer, or both.
-// Each errorer is added to the plot the color from
-// the Colors function corresponding to its position
-// in the argument list.
+//
+// Each call starts with Color(0) and advances the color for each
+// argument in vs. X and Y error bars for the same argument share a color.
 //
 // If an error occurs then none of the plotters are added
 // to the plot, and the error is returned.
@@ -331,9 +330,9 @@ func AddErrorBars(plt *plot.Plot, vs ...any) error {
 // AddXErrorBars adds XErrorBars to a plot.
 // The variadic arguments must be
 // of type plotter.XYer, and plotter.XErrorer.
-// Each errorer is added to the plot the color from
-// the Colors function corresponding to its position
-// in the argument list.
+//
+// Each call uses Color(0) for the first set of error bars,
+// Color(1) for the second, and so on.
 //
 // If an error occurs then none of the plotters are added
 // to the plot, and the error is returned.
@@ -357,9 +356,9 @@ func AddXErrorBars(plt *plot.Plot, es ...interface {
 // AddYErrorBars adds YErrorBars to a plot.
 // The variadic arguments must be
 // of type plotter.XYer, and plotter.YErrorer.
-// Each errorer is added to the plot the color from
-// the Colors function corresponding to its position
-// in the argument list.
+//
+// Each call uses Color(0) for the first set of error bars,
+// Color(1) for the second, and so on.
 //
 // If an error occurs then none of the plotters are added
 // to the plot, and the error is returned.
